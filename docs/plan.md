@@ -59,12 +59,14 @@ Work through the stages in order. Each stage ends with a working result, a short
 - Key takeaways: what an Asset Bundle is and why jobs as code matter.
 
 ## Stage 5. Results and dashboard
-- [ ] AI/BI dashboard on the `gold` tables. Map of herb gain by H3 cell, per-site bars May vs September, table of sites with the most connected bare ground.
+- [ ] AI/BI dashboard on the `gold` tables. Map of herb gain by H3 cell, per-site bars May vs September, table of sites with the most connected bare ground. Check whether Free Edition can share a published dashboard outside the workspace. If not, add a screenshot to the README.
+- [ ] Static figures from the `gold` tables in `docs/figures/` (`make figures`). Herb gain by H3 cell, May vs September cover per site, sites with the most connected bare ground, and one patch before and after. Show 2 or 3 of them in an "Outputs" section of the README, below the diagram.
 - [ ] A short results section in the README with real numbers and limitations (single year, one classification model, shadow handling, grid size choice).
 - [ ] Compare the connectivity proxy with the Largest Patch Index logic from the published ecological states work and say honestly how they differ.
 
 ## Stage 6. Polish
 - [ ] README with an architecture diagram, the "what each tool does" table, results, limitations and how to reproduce.
+- [ ] Public interactive outputs dashboard on GitHub Pages (a static page served from the repo, no login). Map of cells or H3 rollups with charts filtered by site, built from a small export of the `gold` tables. Link it from the README under the diagram ("Explore the outputs dashboard").
 - [ ] GitHub Actions CI: `ruff`, `pytest` (local Spark), `dbt parse` and `sqlfluff` lint (no warehouse needed).
 - [ ] Pin versions. Final pass on docs.
 

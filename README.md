@@ -46,6 +46,20 @@ flowchart LR
 Green is Earth Engine, orange is PySpark, red is dbt and blue is the Databricks platform.
 The raster work stays in Earth Engine. Everything after the export is tabular.
 
+## Outputs
+First look at the Stage 1 export for one site. Each pixel in these maps is one 1 m grid
+cell computed in Earth Engine from the 5 cm classification.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/p01_bare_dark.png">
+  <img alt="Bare-ground share in site P01 for May and September 2019 on a 1 m grid, and the change between them" src="docs/figures/p01_bare_light.png">
+</picture>
+
+These are raw shares before shadow adjustment and quality flags, so they are not results
+yet. Edges in particular need the Stage 2 quality checks. Maps and charts built from the
+tested `gold` tables, plus a link to an interactive outputs dashboard, will replace this
+figure in Stages 5 and 6.
+
 ## Status
 Work in progress. Stage 0 (setup and discovery) is done. The diagram shows the target
 design, and later stages fill it in. See `docs/plan.md` for the checklist, the asset
