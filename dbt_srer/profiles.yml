@@ -1,0 +1,14 @@
+# dbt connection profile. Every value comes from an environment variable, so this
+# file holds no secrets and is safe to commit. Run dbt through ./dbt.sh, which sets
+# the variables from .env and a short-lived OAuth token from the Databricks CLI.
+srer:
+  target: dev
+  outputs:
+    dev:
+      type: databricks
+      catalog: "{{ env_var('SRER_CATALOG', 'srer') }}"
+      schema: gold
+      host: "{{ env_var('DBT_DATABRICKS_HOST') }}"
+      http_path: "{{ env_var('DBT_DATABRICKS_HTTP_PATH') }}"
+      token: "{{ env_var('DBT_DATABRICKS_TOKEN') }}"
+      threads: 4

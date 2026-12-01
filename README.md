@@ -1,0 +1,79 @@
+# geo-rangeland-lakehouse
+
+**From drone pixels to a tested lakehouse.** A 2019 drone survey of the Santa Rita
+Experimental Range (SRER) in Google Earth Engine, turned into analysis-ready tables on
+Databricks with PySpark and dbt.
+
+```mermaid
+flowchart LR
+    subgraph EE["Google Earth Engine"]
+        RAW["Six public SRER rasters<br/>1 cm RGB ortho, 1 cm canopy height, 5 cm classes<br/>May and Sep 2019, about 233 GB"]
+        GRID["Regular grid over 43 survey patches<br/>per cell class counts, height stats, greenness"]
+        RAW --> GRID
+    end
+
+    GRID -- "CSV export" --> GCS[("Cloud Storage")]
+    GCS -- "databricks fs cp" --> VOL
+
+    subgraph DBX["Databricks, Unity Catalog catalog srer"]
+        VOL[("Volume<br/>bronze.raw")]
+        BRONZE["bronze.cells_raw<br/>Delta"]
+        SILVER["silver.cells<br/>silver.cell_neighbors"]
+        GOLD["gold marts<br/>seasonal change, site summary, H3 rollup"]
+        DASH["AI/BI dashboard"]
+        VOL -- "PySpark ingest<br/>explicit schema" --> BRONZE
+        BRONZE -- "PySpark features<br/>H3, 8 neighbor self join" --> SILVER
+        SILVER -- "dbt models and tests" --> GOLD
+        GOLD --> DASH
+    end
+
+    JOB{{"Databricks Job<br/>defined as an Asset Bundle"}}
+    JOB -.-> BRONZE
+    JOB -.-> SILVER
+    JOB -.-> GOLD
+
+    classDef ee fill:#d9f2d9,stroke:#2e7d32,color:#1b1b1b
+    classDef spark fill:#ffe3c2,stroke:#e8710a,color:#1b1b1b
+    classDef dbt fill:#ffd6cc,stroke:#ff694b,color:#1b1b1b
+    classDef dbx fill:#d6e4ff,stroke:#1b3a8f,color:#1b1b1b
+    class RAW,GRID ee
+    class BRONZE,SILVER spark
+    class GOLD dbt
+    class GCS,VOL,DASH,JOB dbx
+```
+
+Green is Earth Engine, orange is PySpark, red is dbt and blue is the Databricks platform.
+The raster work stays in Earth Engine. Everything after the export is tabular.
+
+## Status
+Work in progress. Stage 0 (setup and discovery) is done. The diagram shows the target
+design, and later stages fill it in. See `docs/plan.md` for the checklist, the asset
+inspection and the Free Edition feature check.
+
+What discovery found
+- The six rasters hold real data on about 215 ha per month, in 43 separate patches in May
+  and 44 in September, inside a bounding box of about 12,000 ha.
+- May and September overlap on 97 percent of that area.
+- A 1 m grid would give about 4.2 million rows for both months. That is modest for Spark.
+  The pipeline is built so the same code scales to finer cells or more surveys.
+
+## Question
+How did herbaceous cover, bare ground and canopy height change between May 2019 (before
+the monsoon) and September 2019 (after it) across SRER, and where is bare ground connected
+enough to signal erosion risk?
+
+## What each tool does
+| Tool | Role |
+|---|---|
+| Earth Engine | Reduces 1 cm and 5 cm rasters to per-cell statistics and exports tables |
+| PySpark | Ingests exports with an explicit schema, parses class counts, adds H3, computes neighborhood features with a self-join |
+| dbt | Turns silver tables into tested, documented gold models with lineage |
+| Databricks | Unity Catalog, Delta, a Job defined as an Asset Bundle, SQL warehouse and dashboard |
+
+## Data
+SRER drone survey 2019 (May and September), 1 cm orthomosaics, canopy height models and
+5 cm land-cover classifications, published in the
+[awesome-gee-community-catalog](https://gee-community-catalog.org/projects/srer_drone/).
+
+## License
+MIT

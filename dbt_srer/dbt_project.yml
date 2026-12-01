@@ -1,0 +1,10 @@
+# Stage 0 skeleton. Models, seeds and tests are added in Stage 3.
+name: srer
+version: "0.1.0"
+config-version: 2
+profile: srer
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
