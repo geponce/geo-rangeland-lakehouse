@@ -13,14 +13,14 @@ Work through the stages in order. Each stage ends with a working result, a short
 - Key takeaways: what Unity Catalog, a Volume and a serverless SQL warehouse are.
 
 ## Stage 1. Earth Engine to tables (raster work stays in Earth Engine)
-- [ ] Choose the grid cell size from the discovery numbers (start with 1 m cells, so each cell holds 400 classified pixels at 5 cm). Write the choice and the row-count estimate in ADR-0001.
+- [x] Choose the grid cell size from the discovery numbers (start with 1 m cells, so each cell holds 400 classified pixels at 5 cm). Write the choice and the row-count estimate in ADR-0001. Done in `docs/adr/0001-grid-and-sites.md` (1 m UTM cells, sites are the 43 May patches).
 - [ ] For each month and each cell compute
   - class pixel counts from the 5 cm classification (a frequency histogram)
   - CHM mean, p90 and max, and the fraction of pixels above 0.5 m
   - mean RGB and an Excess Green index from the 1 cm orthomosaic (if the bands allow it)
   - cell id, grid row and column, site id, centroid lon and lat
-- [ ] Export one CSV per site and month to Cloud Storage. Copy to the Volume with `databricks fs cp` (or read from GCS if Free Edition allows it, and record which).
-- [ ] Unit-test the grid helper. Commit a tiny fixture (a few hundred rows) to `tests/fixtures/`.
+- [ ] Export one table per site and month to Earth Engine table assets, download as CSV, copy to the Volume with `databricks fs cp` (ADR-0002, no billing account so no Cloud Storage).
+- [x] Unit-test the grid helper. Commit a tiny fixture (a few hundred rows) to `tests/fixtures/`. `tests/test_grid.py` (8 tests) and `tests/fixtures/cells_p01_20m.csv` (a 20 by 20 m box in P01, 400 cells per month, 800 rows).
 - Key takeaways: why rasters are reduced in Earth Engine and not moved to Spark.
 
 ## Stage 2. PySpark ingestion and features (bronze, silver)
@@ -103,6 +103,12 @@ Findings
 - 2026-12-01: Local dbt authenticates with a short-lived OAuth token from `databricks auth token` (about 1 hour), passed in by `dbt_srer/dbt.sh`. No personal access token is stored anywhere. `dbt_srer/profiles.yml` holds only `env_var` lookups and is committed.
 - 2026-12-01: Earth Engine exports reach the Volume through a local copy (`gcloud storage cp`, then `databricks fs cp`), since Free Edition on AWS cannot read GCS directly. Expected size is about 4.2 million rows, which is small enough for this route.
 - 2026-12-01: Jobs use serverless with `performance_target: STANDARD`. It is cheaper, and a 3 to 4 minute start is fine for a batch pipeline.
+
+- 2026-12-01: Class counts use `reduceResolution` with an unweighted sum. A weighted sum returned 1 per cell, and histograms are not supported there. See ADR-0001.
+- 2026-12-01: No Cloud Storage. The Earth Engine Cloud project has no billing account, which Cloud Storage needs even within the free tier. Exports go to Earth Engine table assets and are downloaded as CSV (ADR-0002).
+- 2026-12-01: Removed the explicit `reproject` from the per-cell images. `sample()` sets the 1 m grid instead, and the 20 m sample was identical before and after.
+- 2026-12-01: `total_px` is a direct count of valid 5 cm pixels (`reduceResolution` count). Summing the class bands after `reduceResolution` gave wrong totals in partly empty edge cells, which the first P01 export showed (1,126 mismatched cells in May). After the fix P01 has 74,457 cells per month, every class sum equals `total_px`, and each export task took 4.5 to 5.6 min. The September classification labels some edge cells entirely as shadow. Check this in Stage 2.
+- 2026-12-01: `sample()` uses `tileScale=16`, the maximum. At 8 the 1 cm ortho and CHM fail with "Reprojection output too large", because each tile needs too many 1 cm pixels. The 5 cm classification works at 8.
 
 ## Free Edition feature check
 | Feature | Works? | Notes |

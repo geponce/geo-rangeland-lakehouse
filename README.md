@@ -12,8 +12,8 @@ flowchart LR
         RAW --> GRID
     end
 
-    GRID -- "CSV export" --> GCS[("Cloud Storage")]
-    GCS -- "databricks fs cp" --> VOL
+    GRID -- "table export" --> ASSETS[("Earth Engine<br/>table assets")]
+    ASSETS -- "CSV download,<br/>databricks fs cp" --> VOL
 
     subgraph DBX["Databricks, Unity Catalog catalog srer"]
         VOL[("Volume<br/>bronze.raw")]
@@ -39,7 +39,8 @@ flowchart LR
     class RAW,GRID ee
     class BRONZE,SILVER spark
     class GOLD dbt
-    class GCS,VOL,DASH,JOB dbx
+    class ASSETS ee
+    class VOL,DASH,JOB dbx
 ```
 
 Green is Earth Engine, orange is PySpark, red is dbt and blue is the Databricks platform.

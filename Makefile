@@ -1,4 +1,4 @@
-.PHONY: help env test lint inspect patches dbt-debug
+.PHONY: help env test lint inspect patches dbt-debug cells-sample cells-export cells-status cells-download cells-upload
 help:            ## list targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-12s %s\n", $$1, $$2}'
 env:             ## create the conda env
@@ -13,4 +13,14 @@ patches:         ## Stage 0: export data patch polygons for the six assets and m
 	python ee/patches.py
 dbt-debug:       ## Stage 0: check the dbt connection to the SQL warehouse
 	./dbt_srer/dbt.sh debug
+cells-sample:    ## Stage 1: per-cell stats for a 20 m box in P01 (getInfo, no bucket needed)
+	python ee/cells.py sample --site P01 --size 20
+cells-export:    ## Stage 1: start the 86 table-asset exports in Earth Engine
+	python ee/cells.py export
+cells-status:    ## Stage 1: state of this repo's export tasks
+	python ee/cells.py status
+cells-download:  ## Stage 1: download exported tables as CSV to data/raw/cells/
+	python ee/cells.py download
+cells-upload:    ## Stage 1: copy data/raw/cells/ to the Volume srer.bronze.raw
+	./databricks/upload_cells.sh
 # Stage targets (export, ingest, features, dbt, deploy, run) are added as stages are built.
