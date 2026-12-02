@@ -14,14 +14,19 @@ Work through the stages in order. Each stage ends with a working result, a short
 
 ## Stage 1. Earth Engine to tables (raster work stays in Earth Engine)
 - [x] Choose the grid cell size from the discovery numbers (start with 1 m cells, so each cell holds 400 classified pixels at 5 cm). Write the choice and the row-count estimate in ADR-0001. Done in `docs/adr/0001-grid-and-sites.md` (1 m UTM cells, sites are the 43 May patches).
-- [ ] For each month and each cell compute
+- [x] For each month and each cell compute (`ee/cells.py`, 20 columns)
   - class pixel counts from the 5 cm classification (a frequency histogram)
   - CHM mean, p90 and max, and the fraction of pixels above 0.5 m
   - mean RGB and an Excess Green index from the 1 cm orthomosaic (if the bands allow it)
   - cell id, grid row and column, site id, centroid lon and lat
-- [ ] Export one table per site and month to Earth Engine table assets, download as CSV, copy to the Volume with `databricks fs cp` (ADR-0002, no billing account so no Cloud Storage).
+- [x] Export one table per site and month to Earth Engine table assets, download as CSV, copy to the Volume with `databricks fs cp` (ADR-0002, no billing account so no Cloud Storage).
+  - 86 export tasks (43 sites, 2 months), all completed, none failed. Earth Engine ran 2 at a time. Each task took 2.2 to 15.3 min, 380 task-minutes in total and about 3.1 hours from first start to last finish.
+  - 2,101,834 cells per month, 4,203,668 rows in total, which matches the estimate of about 2.1 million cells per month. Rows per site and month range from 18,870 to 117,824 (median 39,123). The CSVs take 910 MB on disk.
+  - `make cells-check` passes every hard check on all 86 files. Columns are as expected, no duplicate `cell_id`, the four class counts add up to `total_px` in every row, every `cell_id` matches its column and row, and each site has the same cells in both months.
+  - `make cells-upload` copied the 86 files to `srer.bronze.raw` in 44 min over a home connection. A `read_files` count on the SQL warehouse gives 2,101,834 rows per month and 43 sites, the same as the local files.
+  - Soft counts for Stage 2 to flag. 155,667 rows (3.7 percent) have no CHM, 20,531 have no Excess Green value, and 21,781 are edge cells with fewer than 100 valid 5 cm pixels (out of 400).
 - [x] Unit-test the grid helper. Commit a tiny fixture (a few hundred rows) to `tests/fixtures/`. `tests/test_grid.py` (8 tests) and `tests/fixtures/cells_p01_20m.csv` (a 20 by 20 m box in P01, 400 cells per month, 800 rows).
-- Key takeaways: why rasters are reduced in Earth Engine and not moved to Spark.
+- Key takeaways in `docs/learning/stage-1.md`: why rasters are reduced in Earth Engine and not moved to Spark.
 
 ## Stage 2. PySpark ingestion and features (bronze, silver)
 - [ ] `spark/ingest.py` reads the raw CSVs from the Volume **with an explicit schema** (no inference), adds `ingest_file` and `ingest_ts`, and writes `bronze.cells_raw` (Delta, partitioned by month).

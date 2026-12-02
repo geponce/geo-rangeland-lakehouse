@@ -1,4 +1,4 @@
-.PHONY: help env test lint inspect patches dbt-debug cells-sample cells-export cells-status cells-download cells-upload figure-p01
+.PHONY: help env test lint inspect patches dbt-debug cells-sample cells-export cells-status cells-download cells-upload figure-p01 cells-check
 help:            ## list targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-12s %s\n", $$1, $$2}'
 env:             ## create the conda env
@@ -21,6 +21,8 @@ cells-status:    ## Stage 1: state of this repo's export tasks
 	python ee/cells.py status
 cells-download:  ## Stage 1: download exported tables as CSV to data/raw/cells/
 	python ee/cells.py download
+cells-check:     ## Stage 1: check the downloaded CSVs (duplicates, class sums, ids, months)
+	python -m srer_lakehouse.raw_checks data/raw/cells
 figure-p01:      ## Stage 1: README figure of bare ground in P01 (needs the P01 download)
 	python -m srer_lakehouse.figures p01
 cells-upload:    ## Stage 1: copy data/raw/cells/ to the Volume srer.bronze.raw

@@ -61,15 +61,22 @@ tested `gold` tables, plus a link to an interactive outputs dashboard, will repl
 figure in Stages 5 and 6.
 
 ## Status
-Work in progress. Stage 0 (setup and discovery) is done. The diagram shows the target
-design, and later stages fill it in. See `docs/plan.md` for the checklist, the asset
-inspection and the Free Edition feature check.
+Work in progress. Stage 0 (setup and discovery) and Stage 1 (Earth Engine to tables) are
+done. The diagram shows the target design, and later stages fill it in. See `docs/plan.md`
+for the checklist, the asset inspection and the Free Edition feature check.
+
+What Stage 1 produced
+- 86 Earth Engine exports (43 sites, 2 months) with 2,101,834 cells of 1 m per month,
+  4.2 million rows in total, about 0.9 GB of CSV now in a Unity Catalog Volume.
+- Every file passes the raw checks (no duplicate cells, class counts add up, same cells in
+  both months). About 4 percent of rows lack canopy height at survey edges and are flagged
+  in Stage 2.
 
 What discovery found
 - The six rasters hold real data on about 215 ha per month, in 43 separate patches in May
   and 44 in September, inside a bounding box of about 12,000 ha.
 - May and September overlap on 97 percent of that area.
-- A 1 m grid would give about 4.2 million rows for both months. That is modest for Spark.
+- A 1 m grid gives about 4.2 million rows for both months. That is modest for Spark.
   The pipeline is built so the same code scales to finer cells or more surveys.
 
 ## Question
