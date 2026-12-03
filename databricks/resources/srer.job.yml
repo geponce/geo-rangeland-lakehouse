@@ -23,3 +23,10 @@ resources:
           spark_python_task:
             python_file: ../../spark/clean.py
             parameters: ["--catalog", "${var.catalog}"]
+        - task_key: features
+          depends_on:
+            - task_key: clean
+          environment_key: spark
+          spark_python_task:
+            python_file: ../../spark/features.py
+            parameters: ["--catalog", "${var.catalog}"]

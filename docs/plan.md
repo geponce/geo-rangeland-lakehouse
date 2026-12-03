@@ -30,7 +30,7 @@ Work through the stages in order. Each stage ends with a working result, a short
 
 ## Stage 2. PySpark ingestion and features (bronze, silver)
 - [x] `spark/ingest.py` reads the raw CSVs from the Volume **with an explicit schema** (no inference), adds `ingest_file` and `ingest_ts`, and writes `bronze.cells_raw` (Delta, partitioned by month).
-  - Done in `src/srer_lakehouse/ingest.py` (schema in `schemas.py`) and run as task `ingest` of the bundle job `srer_pipeline` (`make deploy`, `make ingest`). The header of each file is checked against the schema and a value of the wrong type stops the job (FAILFAST). Required columns are checked for nulls after the write, because Spark does not enforce `nullable=False` on CSV reads.
+  - Done in `src/srer_lakehouse/ingest.py` (schema in `schemas.py`) and run as task `ingest` of the bundle job `srer_pipeline` (`make deploy`, `make run`). The header of each file is checked against the schema and a value of the wrong type stops the job (FAILFAST). Required columns are checked for nulls after the write, because Spark does not enforce `nullable=False` on CSV reads.
   - First run 2026-12-02. 2,101,834 rows per month from 86 files, the same as the raw checks. Job run 4 min 13 s, of which the read and Delta write took 36 s and the rest was waiting for serverless compute (STANDARD mode). The table is 182 MB in 2 Parquet files (one per month), against 910 MB of CSV.
 - [x] `src/srer_lakehouse/transforms.py`, run as task `clean` (`spark/clean.py`), writes `silver.cells` partitioned by month
   - Result 2026-12-02. 4,203,668 rows in, 4,203,668 out (no duplicates). Task run 4 min 3 s, write 44 s. Every cell has an H3 index, 7,163 hexagons in May with about 293 cells each. `h3_longlatash3` gives the same cell as the `h3` Python library on a fixture point.
@@ -39,10 +39,14 @@ Work through the stages in order. Each stage ends with a working result, a short
   - add `h3_r12` with `h3_longlatash3` (or the Python `h3` library inside a pandas UDF if the SQL function is not available, and record why)
   - flag quality issues (cell less than half full at survey edges, shadow above 40 percent, no CHM, no Excess Green). Rows are flagged, not dropped.
   - drop duplicate cells, keep the latest ingest
-- [ ] `spark/features.py` computes neighborhood features with a **self-join on (row ± 1, col ± 1)**: `bare_neighbors_frac` (share of the 8 neighbors that are more than 50 percent bare) and a window function ranking cells by bare fraction within each site. Writes `silver.cells` and `silver.cell_neighbors`.
-- [ ] pytest tests for each transform with a local SparkSession and the fixture.
-- [ ] Record row counts and run times in this file.
-- Key takeaways: lazy evaluation, explicit schemas, partitions, why the self-join is the interesting Spark step.
+- [x] `spark/features.py` (logic in `src/srer_lakehouse/features.py`) computes neighborhood features with a **self-join**: `bare_neighbors_frac` (share of the usable neighbours that are more than 50 percent bare) and `bare_rank_pct`, a window function ranking cells by bare fraction within each site and month. Writes `silver.cell_neighbors` (one row per cell and month).
+  - Each cell lists the ids of its 8 neighbours (`explode`), then joins on `(month, nb_cell_id)`. That is an equi-join, which Spark plans as a sort-merge join (checked in the local plan), instead of a range join on col ± 1 and row ± 1.
+  - Result 2026-12-03. 2,101,834 rows per month. 2,042,400 cells per month (97 percent) have all 8 neighbours. Mostly bare cells 367,969 in May and 302,447 in September. Bare cells whose neighbours are at least 75 percent bare (connected bare ground) 157,745 in May and 122,108 in September, 23 percent fewer after the monsoon.
+- [x] pytest tests for each transform with a local SparkSession and the fixture. 25 tests in total (`test_ingest.py`, `test_transforms.py`, `test_features.py`, plus Stage 1).
+- [x] Record row counts and run times in this file.
+  - Full job `srer_pipeline` (ingest, clean, features) on 2026-12-03 took 4 min 47 s from start to finish. Writes took 35 s (ingest), 12 s (clean) and 13 s (features). Most of the rest is serverless start-up, which the three tasks share. Running a single task alone also takes about 4 min, so start-up dominates at this data size.
+  - Honest size note. 4.2 million rows and 182 MB in Delta would fit in pandas on a laptop. Spark is used so the same code runs at finer cells (0.5 m is about 17 million rows) or more surveys.
+- Key takeaways in `docs/learning/stage-2.md`: lazy evaluation, explicit schemas, partitions, why the self-join is the interesting Spark step.
 
 ## Stage 3. dbt models, tests and docs (silver to gold)
 - [ ] `dbt_srer/models/sources.yml` declares the `silver` tables as sources.

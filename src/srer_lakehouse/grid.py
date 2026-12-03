@@ -19,6 +19,7 @@ CELL_SIZE_M = 1.0
 
 # Row (northing) is below 10 million m in any UTM zone, so it fits in 7 digits.
 _ROW_FACTOR = 10_000_000
+ROW_FACTOR = _ROW_FACTOR  # public name for Spark and SQL code that builds ids
 
 
 class Cell(NamedTuple):

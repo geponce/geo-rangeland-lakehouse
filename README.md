@@ -61,9 +61,19 @@ tested `gold` tables, plus a link to an interactive outputs dashboard, will repl
 figure in Stages 5 and 6.
 
 ## Status
-Work in progress. Stage 0 (setup and discovery) and Stage 1 (Earth Engine to tables) are
-done. The diagram shows the target design, and later stages fill it in. See `docs/plan.md`
+Work in progress. Stage 0 (setup and discovery), Stage 1 (Earth Engine to tables) and
+Stage 2 (PySpark bronze and silver) are done. The diagram shows the target design, and later stages fill it in. See `docs/plan.md`
 for the checklist, the asset inspection and the Free Edition feature check.
+
+What Stage 2 produced
+- A Databricks job of three serverless PySpark tasks, defined in an Asset Bundle, that
+  builds `bronze.cells_raw`, `silver.cells` and `silver.cell_neighbors` in 4 min 47 s.
+- Silver flags partial edge cells and shadow instead of dropping them. 98.6 percent of
+  May cells and 97.2 percent of September cells have usable cover.
+- A neighbourhood self-join counts how many of each cell's 8 neighbours are mostly bare.
+  Connected bare ground fell by 23 percent from May to September.
+- Honest size note. 4.2 million rows would fit in pandas, and most of the job time is
+  compute start-up. Spark is used so the same code runs at finer cells or more surveys.
 
 What Stage 1 produced
 - 86 Earth Engine exports (43 sites, 2 months) with 2,101,834 cells of 1 m per month,
