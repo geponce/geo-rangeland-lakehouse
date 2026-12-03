@@ -1,0 +1,25 @@
+resources:
+  jobs:
+    srer_pipeline:
+      name: srer_pipeline
+      tags:
+        project: srer-lakehouse
+      # Cheaper serverless mode. Compute takes 3 to 4 min to start, fine for a batch job.
+      performance_target: STANDARD
+      environments:
+        - environment_key: spark
+          spec:
+            environment_version: "4"
+      tasks:
+        - task_key: ingest
+          environment_key: spark
+          spark_python_task:
+            python_file: ../../spark/ingest.py
+            parameters: ["--catalog", "${var.catalog}"]
+        - task_key: clean
+          depends_on:
+            - task_key: ingest
+          environment_key: spark
+          spark_python_task:
+            python_file: ../../spark/clean.py
+            parameters: ["--catalog", "${var.catalog}"]

@@ -1,0 +1,23 @@
+# Asset Bundle for the SRER lakehouse job. Stage 2 adds the Spark tasks, Stage 4 the dbt task.
+# Deploy and run with ./databricks/bundle.sh (reads the profile from .env).
+bundle:
+  name: srer_lakehouse
+
+include:
+  - resources/*.yml
+
+# The bundle lives in databricks/, the code it runs in spark/ and src/.
+sync:
+  paths:
+    - ../spark
+    - ../src/srer_lakehouse
+
+variables:
+  catalog:
+    description: Unity Catalog catalog for every table
+    default: srer
+
+targets:
+  dev:
+    mode: development
+    default: true

@@ -14,7 +14,7 @@
 - Every hard check passes. 3.7 percent of rows have no canopy height and about 1 percent are thin edge cells, which Stage 2 will flag.
 
 ## Concepts in one or two lines each
-- **Reducing a raster to a grid.** Each 1 m cell summarizes the fine pixels inside it (400 classification pixels, 10,000 ortho pixels). The table keeps the signal and drops the volume.
+- **Reducing a raster to a grid.** Each 1 m cell summarizes the fine pixels inside it (about 525 classification pixels, since border pixels count in both neighbours, and 10,000 ortho pixels). The table keeps the signal and drops the volume.
 - **`reduceResolution`.** Earth Engine's way to aggregate fine pixels into a coarser grid. Its default weighted mean gives fractions, so counts need an unweighted sum, and a count reducer gives the true number of valid pixels.
 - **`tileScale`.** Splits each Earth Engine tile into smaller pieces so 1 cm data fits in memory. At 16 the exports work, at 8 they fail.
 - **Table asset export.** A batch job that writes a table into the Earth Engine project. It needs no Cloud Storage and so no billing account.

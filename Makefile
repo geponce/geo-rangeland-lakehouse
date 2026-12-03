@@ -1,4 +1,4 @@
-.PHONY: help env test lint inspect patches dbt-debug cells-sample cells-export cells-status cells-download cells-upload figure-p01 cells-check
+.PHONY: help env test lint inspect patches dbt-debug cells-sample cells-export cells-status cells-download cells-upload figure-p01 cells-check deploy ingest
 help:            ## list targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "%-12s %s\n", $$1, $$2}'
 env:             ## create the conda env
@@ -27,4 +27,8 @@ figure-p01:      ## Stage 1: README figure of bare ground in P01 (needs the P01 
 	python -m srer_lakehouse.figures p01
 cells-upload:    ## Stage 1: copy data/raw/cells/ to the Volume srer.bronze.raw
 	./databricks/upload_cells.sh
+deploy:          ## Stage 2: deploy the Asset Bundle (job srer_pipeline) to the workspace
+	./databricks/bundle.sh deploy
+ingest:          ## Stage 2: run the job (Volume CSVs to bronze.cells_raw)
+	./databricks/bundle.sh run srer_pipeline
 # Stage targets (export, ingest, features, dbt, deploy, run) are added as stages are built.

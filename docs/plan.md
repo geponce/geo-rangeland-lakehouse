@@ -24,16 +24,20 @@ Work through the stages in order. Each stage ends with a working result, a short
   - 2,101,834 cells per month, 4,203,668 rows in total, which matches the estimate of about 2.1 million cells per month. Rows per site and month range from 18,870 to 117,824 (median 39,123). The CSVs take 910 MB on disk.
   - `make cells-check` passes every hard check on all 86 files. Columns are as expected, no duplicate `cell_id`, the four class counts add up to `total_px` in every row, every `cell_id` matches its column and row, and each site has the same cells in both months.
   - `make cells-upload` copied the 86 files to `srer.bronze.raw` in 44 min over a home connection. A `read_files` count on the SQL warehouse gives 2,101,834 rows per month and 43 sites, the same as the local files.
-  - Soft counts for Stage 2 to flag. 155,667 rows (3.7 percent) have no CHM, 20,531 have no Excess Green value, and 21,781 are edge cells with fewer than 100 valid 5 cm pixels (out of 400).
+  - Soft counts for Stage 2 to flag. 155,667 rows (3.7 percent) have no CHM, 20,531 have no Excess Green value, and 21,781 are edge cells with fewer than 100 valid 5 cm pixels (a full cell has about 525, see ADR-0001).
 - [x] Unit-test the grid helper. Commit a tiny fixture (a few hundred rows) to `tests/fixtures/`. `tests/test_grid.py` (8 tests) and `tests/fixtures/cells_p01_20m.csv` (a 20 by 20 m box in P01, 400 cells per month, 800 rows).
 - Key takeaways in `docs/learning/stage-1.md`: why rasters are reduced in Earth Engine and not moved to Spark.
 
 ## Stage 2. PySpark ingestion and features (bronze, silver)
-- [ ] `spark/ingest.py` reads the raw CSVs from the Volume **with an explicit schema** (no inference), adds `ingest_file` and `ingest_ts`, and writes `bronze.cells_raw` (Delta, partitioned by month).
-- [ ] `src/srer_lakehouse/transforms.py`
-  - parse the histogram column into `herb_px`, `woody_px`, `bare_px`, `shadow_px`, `total_px`
+- [x] `spark/ingest.py` reads the raw CSVs from the Volume **with an explicit schema** (no inference), adds `ingest_file` and `ingest_ts`, and writes `bronze.cells_raw` (Delta, partitioned by month).
+  - Done in `src/srer_lakehouse/ingest.py` (schema in `schemas.py`) and run as task `ingest` of the bundle job `srer_pipeline` (`make deploy`, `make ingest`). The header of each file is checked against the schema and a value of the wrong type stops the job (FAILFAST). Required columns are checked for nulls after the write, because Spark does not enforce `nullable=False` on CSV reads.
+  - First run 2026-12-02. 2,101,834 rows per month from 86 files, the same as the raw checks. Job run 4 min 13 s, of which the read and Delta write took 36 s and the rest was waiting for serverless compute (STANDARD mode). The table is 182 MB in 2 Parquet files (one per month), against 910 MB of CSV.
+- [x] `src/srer_lakehouse/transforms.py`, run as task `clean` (`spark/clean.py`), writes `silver.cells` partitioned by month
+  - Result 2026-12-02. 4,203,668 rows in, 4,203,668 out (no duplicates). Task run 4 min 3 s, write 44 s. Every cell has an H3 index, 7,163 hexagons in May with about 293 cells each. `h3_longlatash3` gives the same cell as the `h3` Python library on a fixture point.
+  - Flags, May then September. `flag_partial` (under half of a full cell of 525 pixels) 25,116 and 19,808. `flag_shadow` (over 40 percent shadow) 5,102 and 47,863. `flag_no_chm` 104,709 and 50,958. `flag_no_exg` 658 and 19,873. `cover_ok` 2,072,054 (98.6 percent) and 2,042,324 (97.2 percent).
+  - ~~parse the histogram column~~ not needed. Earth Engine already exports `herb_px`, `woody_px`, `bare_px`, `shadow_px` and `total_px` as columns (Stage 1). Compute the class fractions instead.
   - add `h3_r12` with `h3_longlatash3` (or the Python `h3` library inside a pandas UDF if the SQL function is not available, and record why)
-  - flag quality issues (`total_px` too low at survey edges, shadow above 40 percent)
+  - flag quality issues (cell less than half full at survey edges, shadow above 40 percent, no CHM, no Excess Green). Rows are flagged, not dropped.
   - drop duplicate cells, keep the latest ingest
 - [ ] `spark/features.py` computes neighborhood features with a **self-join on (row ± 1, col ± 1)**: `bare_neighbors_frac` (share of the 8 neighbors that are more than 50 percent bare) and a window function ranking cells by bare fraction within each site. Writes `silver.cells` and `silver.cell_neighbors`.
 - [ ] pytest tests for each transform with a local SparkSession and the fixture.
@@ -116,6 +120,11 @@ Findings
 - 2026-12-01: Removed the explicit `reproject` from the per-cell images. `sample()` sets the 1 m grid instead, and the 20 m sample was identical before and after.
 - 2026-12-01: `total_px` is a direct count of valid 5 cm pixels (`reduceResolution` count). Summing the class bands after `reduceResolution` gave wrong totals in partly empty edge cells, which the first P01 export showed (1,126 mismatched cells in May). After the fix P01 has 74,457 cells per month, every class sum equals `total_px`, and each export task took 4.5 to 5.6 min. The September classification labels some edge cells entirely as shadow. Check this in Stage 2.
 - 2026-12-01: `sample()` uses `tileScale=16`, the maximum. At 8 the 1 cm ortho and CHM fail with "Reprojection output too large", because each tile needs too many 1 cm pixels. The 5 cm classification works at 8.
+
+- 2026-12-02: The Asset Bundle (`databricks/databricks.yml`) starts in Stage 2 with the `ingest` task, instead of in Stage 4, because the Spark tasks need a way to run on Databricks. Stage 4 adds the dbt task and the schedule. The bundle syncs `spark/` and `src/srer_lakehouse/`, and the entry scripts put `src/` on the Python path.
+- 2026-12-02: The CSVs are read with `recursiveFileLookup`, so Spark does not add `month` and `site` from the folder names. Both are already columns in the files.
+
+- 2026-12-02: Shadow-adjusted cover stays in dbt (Stage 3). Silver holds plain class fractions, `coverage` and flags, so the adjustment is visible and tested as SQL.
 
 ## Free Edition feature check
 | Feature | Works? | Notes |
